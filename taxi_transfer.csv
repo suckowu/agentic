@@ -1,0 +1,5 @@
+transfer_id;pickup_city;dropoff_city,transfer_time
+1;Dietikon;Zuerich;20
+2;Baden;Zuerich;40
+3;Zuerich;Dietikon;20
+4;Zuerich;Zug;60
