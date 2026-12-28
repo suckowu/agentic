@@ -1,6 +1,6 @@
 # Transfer REST API and MCP servers
 
-A Python service that exposes taxi and airplane transfer data from CSV files through FastAPI. DuckDB reads the files and loads the `httpfs` extension for HTTP-capable data access. Two MCP servers use the REST API, so VS Code prompts receive data through the same API path.
+A Python service that exposes taxi and airplane transfer data from CSV files through FastAPI. The standard-library `csv` module reads the files. Two MCP servers use the REST API, so VS Code prompts receive data through the same API path.
 
 ## REST API
 
@@ -14,7 +14,6 @@ The API listens on `http://127.0.0.1:8000` and provides:
 
 - `GET /taxi/transfer` - taxi transfer records
 - `GET /airplane/transfer` - airplane transfer records
-- `GET /ariplane/transfer` - compatibility alias for the test-case spelling
 - `GET /taxi/schema` - taxi table and column comments
 - `GET /airplane/schema` - airplane table and column comments
 - `GET /health` - service status
@@ -68,8 +67,6 @@ The server communicates over MCP stdio, so it is normally launched by VS Code ra
 ## Configuration
 
 Set `TRANSFER_API_URL` in the MCP server environment to use a different REST API URL. The default is `http://127.0.0.1:8000`.
-
-The API loads `httpfs` at startup. If the extension is not already installed, DuckDB installs it from its extension repository before loading it.
 
 ## Test Rest Api
 Ports forward -> 800

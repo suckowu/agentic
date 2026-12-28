@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-import threading
-from contextlib import asynccontextmanager
+import csv
 from pathlib import Path
 
-import duckdb
 from fastapi import FastAPI, HTTPException
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -89,89 +87,42 @@ SCHEMA = {
     },
 }
 
-connection = duckdb.connect(database=":memory:")
-connection_lock = threading.Lock()
-
-
-def initialize_duckdb() -> None:
-    try:
-        connection.execute("LOAD httpfs")
-    except duckdb.Error:
-        connection.execute("INSTALL httpfs")
-        connection.execute("LOAD httpfs")
-
-
-@asynccontextmanager
-async def lifespan(_: FastAPI):
-    initialize_duckdb()
-    yield
-
-
 app = FastAPI(
     title="Transfer Data API",
-    description="Taxi and airplane transfer data queried with DuckDB.",
-    lifespan=lifespan,
+    description="Taxi and airplane transfer data read from CSV files.",
 )
 
 
+def query_transfer(
+    csv_path: Path, columns: tuple[str, str, str, str]
+) -> list[dict[str, object]]:
+    if not csv_path.is_file():
+        raise HTTPException(status_code=404, detail=f"Data file not found: {csv_path.name}")
+
+    with csv_path.open(newline="", encoding="utf-8") as csv_file:
+        reader = csv.reader(csv_file, delimiter=";")
+        next(reader, None)
+        rows = [
+            (int(row[0]), row[1], row[2], float(row[3]))
+            for row in reader
+        ]
+
+    rows.sort(key=lambda row: row[0])
+    return [dict(zip(columns, row, strict=True)) for row in rows]
+
+
 def query_transfer_taxi() -> list[dict[str, object]]:
-    csv_path = TRANSFER_FILES["taxi"]
-    if not csv_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Data file not found: {csv_path.name}")
-
-    sql = """
-        SELECT transfer_id, pickup_city, dropoff_city, transfer_time
-        FROM read_csv(
-            ?,
-            delim = ';',
-            header = false,
-            skip = 1,
-            columns = {
-                'transfer_id': 'INTEGER',
-                'pickup_city': 'VARCHAR',
-                'dropoff_city': 'VARCHAR',
-                'transfer_time': 'DOUBLE'
-            }
-        )
-        ORDER BY transfer_id
-    """
-
-    with connection_lock:
-        result = connection.execute(sql, [str(csv_path)])
-        columns = [description[0] for description in result.description]
-        rows = result.fetchall()
-
-    return [dict(zip(columns, row, strict=True)) for row in rows]
+    return query_transfer(
+        TRANSFER_FILES["taxi"],
+        ("transfer_id", "pickup_city", "dropoff_city", "transfer_time"),
+    )
 
 
-def query_transfer_airplan() -> list[dict[str, object]]:
-    csv_path = TRANSFER_FILES["airplane"]
-    if not csv_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Data file not found: {csv_path.name}")
-
-    sql = """
-        SELECT transfer_id, departure_city, arrival_city, transfer_time
-        FROM read_csv(
-            ?,
-            delim = ';',
-            header = false,
-            skip = 1,
-            columns = {
-                'transfer_id': 'INTEGER',
-                'departure_city': 'VARCHAR',
-                'arrival_city': 'VARCHAR',
-                'transfer_time': 'DOUBLE'
-            }
-        )
-        ORDER BY transfer_id
-    """
-
-    with connection_lock:
-        result = connection.execute(sql, [str(csv_path)])
-        columns = [description[0] for description in result.description]
-        rows = result.fetchall()
-
-    return [dict(zip(columns, row, strict=True)) for row in rows]
+def query_transfer_airplane() -> list[dict[str, object]]:
+    return query_transfer(
+        TRANSFER_FILES["airplane"],
+        ("transfer_id", "departure_city", "arrival_city", "transfer_time"),
+    )
 
 
 @app.get("/taxi/transfer")
@@ -181,13 +132,7 @@ def taxi_transfer() -> list[dict[str, object]]:
 
 @app.get("/airplane/transfer")
 def airplane_transfer() -> list[dict[str, object]]:
-    return query_transfer_airplan()
-
-
-@app.get("/ariplane/transfer", include_in_schema=False)
-def misspelled_airplane_transfer() -> list[dict[str, object]]:
-    """Compatibility alias for the spelling used in the test case."""
-    return query_transfer_airplan()
+    return query_transfer_airplane()
 
 
 @app.get("/taxi/schema")
