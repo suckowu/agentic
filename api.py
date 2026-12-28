@@ -114,8 +114,8 @@ app = FastAPI(
 )
 
 
-def query_transfer(kind: str) -> list[dict[str, object]]:
-    csv_path = TRANSFER_FILES[kind]
+def query_transfer_taxi() -> list[dict[str, object]]:
+    csv_path = TRANSFER_FILES["taxi"]
     if not csv_path.is_file():
         raise HTTPException(status_code=404, detail=f"Data file not found: {csv_path.name}")
 
@@ -144,20 +144,50 @@ def query_transfer(kind: str) -> list[dict[str, object]]:
     return [dict(zip(columns, row, strict=True)) for row in rows]
 
 
+def query_transfer_airplan() -> list[dict[str, object]]:
+    csv_path = TRANSFER_FILES["airplane"]
+    if not csv_path.is_file():
+        raise HTTPException(status_code=404, detail=f"Data file not found: {csv_path.name}")
+
+    sql = """
+        SELECT transfer_id, departure_city, arrival_city, transfer_time
+        FROM read_csv(
+            ?,
+            delim = ';',
+            header = false,
+            skip = 1,
+            columns = {
+                'transfer_id': 'INTEGER',
+                'departure_city': 'VARCHAR',
+                'arrival_city': 'VARCHAR',
+                'transfer_time': 'DOUBLE'
+            }
+        )
+        ORDER BY transfer_id
+    """
+
+    with connection_lock:
+        result = connection.execute(sql, [str(csv_path)])
+        columns = [description[0] for description in result.description]
+        rows = result.fetchall()
+
+    return [dict(zip(columns, row, strict=True)) for row in rows]
+
+
 @app.get("/taxi/transfer")
 def taxi_transfer() -> list[dict[str, object]]:
-    return query_transfer("taxi")
+    return query_transfer_taxi()
 
 
 @app.get("/airplane/transfer")
 def airplane_transfer() -> list[dict[str, object]]:
-    return query_transfer("airplane")
+    return query_transfer_airplan()
 
 
 @app.get("/ariplane/transfer", include_in_schema=False)
 def misspelled_airplane_transfer() -> list[dict[str, object]]:
     """Compatibility alias for the spelling used in the test case."""
-    return query_transfer("airplane")
+    return query_transfer_airplan()
 
 
 @app.get("/taxi/schema")

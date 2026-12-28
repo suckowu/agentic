@@ -1,4 +1,4 @@
-transfer_id;pickup_city;dropoff_city,transfer_time
+transfer_id;departure_city;arrival_city;transfer_time
 1;Zuerich;Lissabon;3.5
 2;Lissabon;Salvador da Bahia;8
 3;Zuerich;London;1.5
