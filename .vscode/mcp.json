@@ -1,0 +1,26 @@
+{
+  "servers": {
+    "taxi-transfers": {
+      "type": "stdio",
+      "command": "/workspaces/agentic/.venv/bin/python",
+      "args": [
+        "/workspaces/agentic/mcp_server.py",
+        "taxi"
+      ],
+      "env": {
+        "TRANSFER_API_URL": "http://127.0.0.1:8000"
+      }
+    },
+    "airplane-transfers": {
+      "type": "stdio",
+      "command": "/workspaces/agentic/.venv/bin/python",
+      "args": [
+        "/workspaces/agentic/mcp_server.py",
+        "airplane"
+      ],
+      "env": {
+        "TRANSFER_API_URL": "http://127.0.0.1:8000"
+      }
+    }
+  }
+}
